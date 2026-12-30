@@ -1,15 +1,14 @@
 # Sprint Status — Under The Rain
-# Gerado a partir de docs/planning/epics.md
+# Gerado a partir de docs/planning/epics.md e atualizado com a reconstrução 2,5D do Prólogo MVP
 
 generated: 2026-11-13 01:10
-last_updated: 2026-11-14 00:30
+last_updated: 2026-12-30 14:58
 project: Under The Rain
 project_key: NOKEY
 tracking_system: file-system
 story_location: "docs/implementation"
 
-# Foco inicial: Épicos 1 a 5 (Vertical Slice do Ato I)
-# Épico 5 — ordem de execução sugerida: 5.1 → 5.4 → 5.6 → 5.9 → 5.8 → 5.5 → 5.2 → 5.7 → 5.3 (ver docs/planning/epics.md)
+# MVP atual (art-bible.md): Prólogo Completo em 2,5D (Zona 0 — Estação Linha 7 + Laboratório Domus Corp)
 development_status:
   epic-1: done
   1-1-folder-structure-asmdefs-core-scene: done
@@ -36,18 +35,24 @@ development_status:
 
   epic-5: in-progress
   5-1-sewers-rooms-initial-shelter-and-icarus: done
+  5-4-prologue-expansion-tutorial-rooms: done
+  5-6-prologue-scale-and-complexity-pass: done
+  5-9-enemy-sight-chase-and-flying-drones: done
+  5-10-spike-25d-and-p1-beauty-corner: done
+  5-12-characters-and-enemies-25d-pixel-art: done
+  5-13-consolidated-25d-foundation-and-renderers: done
+  5-14-full-prologue-25d-art-and-lighting: done
+  5-15-prologue-mvp-boxless-hud-and-polish: review
+  # Adiadas para após aprovação visual do MVP do Prólogo no Unity Editor:
   5-2-wall-jump-gate-rewarded-backtrack-and-surface: backlog
   5-3-first-misanthrope-boss-and-encrypted-map: backlog
-  5-4-prologue-expansion-tutorial-rooms: done
   5-5-sewers-gallery-duct-and-sealed-door: backlog
-  5-6-prologue-scale-and-complexity-pass: done
   5-7-enemy-telegraphed-attacks-and-hazards: backlog
   5-8-sewers-hub-expansion: backlog
-  5-9-enemy-sight-chase-and-flying-drones: done
   epic-5-retrospective: optional
 
-  epic-6: backlog
-  6-1-minimalist-ugui-pixel-hud: backlog
+  epic-6: in-progress
+  6-1-minimalist-ugui-pixel-hud: review
   6-2-three-tab-inventory-and-encrypted-map-ui: backlog
   6-3-shelter-npc-panels-and-teleporter-machine-ui: backlog
   epic-6-retrospective: optional

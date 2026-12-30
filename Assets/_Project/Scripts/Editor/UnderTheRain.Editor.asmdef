@@ -4,6 +4,9 @@
     "references": [
         "Unity.InputSystem",
         "UnityEngine.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Universal.Editor",
         "UnderTheRain.Runtime"
     ],
     "includePlatforms": [

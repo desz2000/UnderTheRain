@@ -6,8 +6,10 @@ using UnderTheRain.Player;
 namespace UnderTheRain.Narrative
 {
     /// <summary>
-    /// Minimalist neo-noir dialogue runner for Story 5.1 (uses IMGUI until Epic 6 uGUI polish).
-    /// Locks player locomotion while active and advances lines via the Interact input.
+    /// Neo-noir pixel-framed dialogue runner following DESIGN.md tokens:
+    /// - Deep #161A20 panel with 2px pixel-stepped chamfered corners and 1px #3B424E pixel border (zero rounded web boxes).
+    /// - Subtle #0E1014 backdrop dim strip, #EAE6DF ivory text, speaker accent bar, and crisp pixel prompt glyph.
+    /// - Locks player locomotion while active and advances lines via the Interact input.
     /// </summary>
     public sealed class DialogueRunner : MonoBehaviour
     {
@@ -21,11 +23,17 @@ namespace UnderTheRain.Narrative
         private int _closedFrame = -1;
         private Action _onComplete;
 
-        private GUIStyle _boxStyle;
         private GUIStyle _speakerStyle;
         private GUIStyle _bodyStyle;
         private GUIStyle _hintStyle;
-        private Texture2D _bgTex;
+        private Texture2D _pixelTex;
+
+        private static readonly Color BgVoid      = new Color32(0x0E, 0x10, 0x14, 0xEC);
+        private static readonly Color BgPanel     = new Color32(0x16, 0x1A, 0x20, 0xF6);
+        private static readonly Color BorderPixel = new Color32(0x3B, 0x42, 0x4E, 0xFF);
+        private static readonly Color TextIvory   = new Color32(0xEA, 0xE6, 0xDF, 0xFF);
+        private static readonly Color TextMuted   = new Color32(0x8B, 0x93, 0x9E, 0xFF);
+        private static readonly Color DefaultCyan = new Color32(0x4E, 0xCD, 0xC4, 0xFF);
 
         public bool IsPlaying => _activeSequence != null;
 
@@ -37,26 +45,20 @@ namespace UnderTheRain.Narrative
 
         private void OnEnable()
         {
-            if (input != null)
-            {
-                input.OnInteractPressed += HandleInteractPressed;
-            }
+            if (input != null) input.OnInteractPressed += HandleInteractPressed;
         }
 
         private void OnDisable()
         {
-            if (input != null)
-            {
-                input.OnInteractPressed -= HandleInteractPressed;
-            }
+            if (input != null) input.OnInteractPressed -= HandleInteractPressed;
         }
 
         private void OnDestroy()
         {
-            if (_bgTex != null)
+            if (_pixelTex != null)
             {
-                Destroy(_bgTex);
-                _bgTex = null;
+                Destroy(_pixelTex);
+                _pixelTex = null;
             }
         }
 
@@ -118,50 +120,72 @@ namespace UnderTheRain.Narrative
             EnsureStyles();
             DialogueLine line = _activeSequence.lines[_lineIndex];
 
-            float width = Mathf.Min(920f, Screen.width - 80f);
-            float height = 165f;
-            float x = (Screen.width - width) * 0.5f;
-            float y = Screen.height - height - 36f;
+            float scale = Mathf.Clamp(Mathf.Round(Screen.height / 540f), 1f, 3f);
+            float step = 4f * scale;
+            float width = Mathf.Round(Mathf.Min(880f * (scale * 0.5f + 0.5f), Screen.width - 64f));
+            float height = Mathf.Round(156f * (scale * 0.35f + 0.65f));
+            float x = Mathf.Round((Screen.width - width) * 0.5f);
+            float y = Mathf.Round(Screen.height - height - 32f);
 
-            GUI.Box(new Rect(x, y, width, height), GUIContent.none, _boxStyle);
+            Color accent = line.speakerColor.a > 0.05f ? line.speakerColor : DefaultCyan;
 
-            _speakerStyle.normal.textColor = line.speakerColor.a > 0.05f
-                ? line.speakerColor
-                : new Color(0.306f, 0.804f, 0.769f, 1f);
+            // Pixel-chamfered Neo-Noir Frame (DESIGN.md §5 & §6: 0px border-radius, 4px pixel corner chamfer, 1px border)
+            DrawRect(x + step, y - 2f, width - step * 2f, height + 4f, BgVoid);
+            DrawRect(x - 2f, y + step, width + 4f, height - step * 2f, BgVoid);
 
-            GUI.Label(new Rect(x + 22f, y + 16f, width - 44f, 28f), line.speakerName, _speakerStyle);
-            GUI.Label(new Rect(x + 22f, y + 48f, width - 44f, 82f), line.text, _bodyStyle);
+            // 1px metallic pixel border (#3B424E)
+            float b = Mathf.Max(2f, scale);
+            DrawRect(x + step, y, width - step * 2f, b, BorderPixel);
+            DrawRect(x + step, y + height - b, width - step * 2f, b, BorderPixel);
+            DrawRect(x, y + step, b, height - step * 2f, BorderPixel);
+            DrawRect(x + width - b, y + step, b, height - step * 2f, BorderPixel);
+            // Corner chamfer steps
+            DrawRect(x + step * 0.5f, y + step * 0.5f, step * 0.5f, b, BorderPixel);
+            DrawRect(x + width - step, y + step * 0.5f, step * 0.5f, b, BorderPixel);
+            DrawRect(x + step * 0.5f, y + height - step * 0.5f - b, step * 0.5f, b, BorderPixel);
+            DrawRect(x + width - step, y + height - step * 0.5f - b, step * 0.5f, b, BorderPixel);
+
+            // Panel fill (#161A20)
+            DrawRect(x + b, y + step, width - b * 2f, height - step * 2f, BgPanel);
+            DrawRect(x + step, y + b, width - step * 2f, height - b * 2f, BgPanel);
+
+            // Speaker color vertical pixel bar & thin divider
+            DrawRect(x + 16f, y + 16f, 3f * scale, 20f, accent);
+            DrawRect(x + 16f, y + 42f, width - 32f, 1f, BorderPixel);
+
+            _speakerStyle.normal.textColor = accent;
+            GUI.Label(new Rect(x + 26f + 2f * scale, y + 13f, width - 52f, 26f), line.speakerName.ToUpperInvariant(), _speakerStyle);
+            GUI.Label(new Rect(x + 20f, y + 50f, width - 40f, height - 84f), line.text, _bodyStyle);
 
             string promptKey = deviceTracker != null && deviceTracker.CurrentDevice == InputDeviceType.Gamepad
-                ? "[Y / Triângulo]"
+                ? "[Y]"
                 : "[E]";
-            string suffix = _lineIndex + 1 < _activeSequence.lines.Count ? "Continuar" : "Fechar";
-            GUI.Label(new Rect(x + 22f, y + height - 32f, width - 44f, 22f),
-                $"{promptKey} {suffix} ({_lineIndex + 1}/{_activeSequence.lines.Count})", _hintStyle);
+            string suffix = _lineIndex + 1 < _activeSequence.lines.Count ? "CONTINUAR" : "FECHAR";
+            GUI.Label(new Rect(x + 20f, y + height - 28f, width - 40f, 20f),
+                $"{promptKey} {suffix}  [{_lineIndex + 1}/{_activeSequence.lines.Count}]", _hintStyle);
+        }
+
+        private void DrawRect(float x, float y, float w, float h, Color col)
+        {
+            GUI.color = col;
+            GUI.DrawTexture(new Rect(Mathf.Round(x), Mathf.Round(y), Mathf.Round(w), Mathf.Round(h)), _pixelTex);
+            GUI.color = Color.white;
         }
 
         private void EnsureStyles()
         {
-            if (_bgTex == null)
+            if (_pixelTex == null)
             {
-                _bgTex = new Texture2D(1, 1);
-                _bgTex.SetPixel(0, 0, new Color(0.05f, 0.06f, 0.08f, 0.92f));
-                _bgTex.Apply();
-            }
-
-            if (_boxStyle == null)
-            {
-                _boxStyle = new GUIStyle(GUI.skin.box)
-                {
-                    normal = { background = _bgTex }
-                };
+                _pixelTex = new Texture2D(1, 1, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+                _pixelTex.SetPixel(0, 0, Color.white);
+                _pixelTex.Apply();
             }
 
             if (_speakerStyle == null)
             {
                 _speakerStyle = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 17,
+                    fontSize = 15,
                     fontStyle = FontStyle.Bold
                 };
             }
@@ -172,7 +196,7 @@ namespace UnderTheRain.Narrative
                 {
                     fontSize = 16,
                     wordWrap = true,
-                    normal = { textColor = new Color(0.92f, 0.94f, 0.96f, 1f) }
+                    normal = { textColor = TextIvory }
                 };
             }
 
@@ -180,9 +204,10 @@ namespace UnderTheRain.Narrative
             {
                 _hintStyle = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 13,
+                    fontSize = 12,
+                    fontStyle = FontStyle.Bold,
                     alignment = TextAnchor.MiddleRight,
-                    normal = { textColor = new Color(0.65f, 0.72f, 0.78f, 1f) }
+                    normal = { textColor = TextMuted }
                 };
             }
         }

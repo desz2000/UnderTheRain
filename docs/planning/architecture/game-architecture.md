@@ -155,3 +155,30 @@ Não existe uma classe `PlayerStateMachine`. O estado é distribuído:
   - Posição da `DroppedPack` caso Dante tenha morrido e ainda não a recuperou (`hasDroppedPack`, `droppedPackRoomId`, `droppedPackPosition`, `droppedPackAmount`);
   - Estágio da arma, acoplamentos, habilidades desbloqueadas (`PlayerAbilitySet`) e acessórios;
   - Salas reveladas no mapa, gates abertos, documentos/áudios coletados e flags narrativas (`NarrativeProgressModel`), bosses/data centers derrotados e nível de Colapso da IA.
+
+
+---
+
+## 10. Arquitetura Visual 2,5D (Prólogo MVP — Implementado)
+
+> Concretiza `docs/planning/art/art-bible.md` e `sprint-change-proposal-2026-11-14-direcao-de-arte.md` mantendo 100% da física 2D em Z = 0, os colisores, a navegação entre salas e todos os testes EditMode/PlayMode.
+
+- **Convivência de Renderers URP (`Urp25DPipelineConfigurator`):**
+  - `Assets/Settings/Renderer2D.asset` permanece no índice `0` (default) para que `Act1_Sewers` e salas de teste continuem operando sem alterações.
+  - `Assets/Settings/Renderer3D_25D.asset` (`UniversalRendererData` com SSAO + sombras de luzes adicionais 2048px + HDR) é registrado automaticamente em `UniversalRP.asset` e atribuído à câmera do Prólogo via `UniversalAdditionalCameraData.SetRenderer(index)`.
+- **Câmera em Perspectiva (`RoomCamera2D`):**
+  - FOV vertical **24°** a `Z = -26.46`, enquadrando exatamente **20 × 11,25 unidades** no plano de jogo `Z = 0` (`ComputeCameraDistanceForHeight(24f, 11.25f)`).
+  - Confinamento calculado no frustum exato sobre `Z = 0` (`GetPlayPlaneHalfExtents`), com suporte híbrido automático a câmeras ortográficas 2D e em perspectiva 2,5D.
+- **Shaders Customizados URP (`Assets/_Project/Art/Shaders/`):**
+  - `UnderTheRain/LitPixelSprite25D`: iluminação Forward 3D completa (luz direcional + luzes Point/Spot adicionais com atenuação/sombras), rim light de silhueta por detecção de borda de texel, normal map, máscara emissiva HDR, `ShadowCaster` alpha-cutout e `DepthOnly` (para Bokeh DoF e SSAO).
+  - `UnderTheRain/VolumetricBeam25D`: cones e feixes de luz aditivos com cintilação procedural de poeira em suspensão.
+- **Personagens, Kitty e Robôs em Pixel Art 32 PPU (`CharacterPixelArtGenerator` + `Runtime/Visuals/`):**
+  - `DanteVisualAnimator`: anima clipes 11–12 FPS (`Idle`, `Run`, `Jump`, `Fall`, `WallSlide`, `Attack 1/2/3`, `Shoot`, `Hurt`), arco de golpe em pixel art, luz 3D de disparo e partículas de poeira nos pés.
+  - `KittyVisualAnimator`: gatinha branca de metal com olhos/coleira `#4ECDC4` emissivos HDR e Point Light 3D móvel que pulsa fortemente ao usar a interferência (`R`).
+  - `RobotVisualAnimator`: Batedor, Operário e Drone com olhos/sensores HDR e Point Light 3D que mudam de cor conforme `EnemyAwareness` (dormente → patrulha ciano → alerta âmbar → perseguição carmesim → hesitação glitch por Kitty).
+- **Kit Modular 3D & Prefabs de Arte por Sala (`Prologue25DTextureAtelier` + `Prologue25DRoomArchitect`):**
+  - Texturas 64×64 (2×2 unidades a 32 texels/unidade, filtro Point, sem compressão, com normal maps) na paleta travada de 28 cores com desvio de matiz da `art-bible.md` §5.2.
+  - 6 camadas de profundidade reais por sala (`Z = +25` túnel profundo com sinais ao longe, `Z = +10` plataforma oposta e pilares, `Z = +1.2` poeira em suspensão, `Z = +2.4` parede de azulejos da Linha 7 / painéis rebitados Domus com decalques, `Z = 0` plano de jogo 3D + objetos-herói como vagão descarrilado, bilheteria, gerador e carcaça do protótipo de guerra, `Z = -2.2..-4.4` cabos balançando e vigas desfocadas em primeiro plano).
+  - Arte salva em `Assets/_Project/Prefabs/Art/Prologue/Art_<roomId>.prefab` e apenas instanciada na cena.
+- **UI Minimalista Sem Caixas (`PixelArtHud` + `DialogueRunner`):**
+  - Implementa `DESIGN.md`: cápsulas de vida chanfradas em pixel (`#C94A4A`), barra segmentada fina de bateria (`#4ECDC4`), ícones pixelados de kits médicos e peças (`#D49A4A`) soltos diretamente sobre a cena sem cards de fundo, e caixa de diálogo neo-noir com cantos chanfrados em degraus de pixel.

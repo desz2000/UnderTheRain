@@ -7,32 +7,33 @@ using UnderTheRain.World;
 namespace UnderTheRain.Editor
 {
     /// <summary>
-    /// Renders game-view stills of the Prologue rooms to PNG files, so zone art can be reviewed
-    /// without entering Play Mode (also works from the command line).
-    /// The scene is opened, photographed and left unsaved.
+    /// Renders high-resolution 1080p game-view stills of the 2.5D Prologue rooms (with HDR + Post-Processing)
+    /// to PNG files in <c>docs/art-review/prologue-25d/</c>, so zone art, perspective framing, lighting,
+    /// and post-processing can be reviewed without entering Play Mode (also works via Unity CLI -executeMethod).
     /// </summary>
     internal static class ArtPreviewRenderer
     {
         private const string ScenePath = "Assets/_Project/Scenes/Zones/Prologue_Ruins.unity";
-        private const string OutputDir = "docs/art-review/prologue-unity";
-        private const int Width = 1280;
-        private const int Height = 720;
+        private const string OutputDir = "docs/art-review/prologue-25d";
+        private const int Width = 1920;
+        private const int Height = 1080;
 
         private static readonly (string file, string room, Vector2 center)[] Shots =
         {
-            ("p1_platform_left", "Prologue_P1_MetroPlatform", new Vector2(-13f, 3.4f)),
-            ("p1_wagon_and_booth", "Prologue_P1_MetroPlatform", new Vector2(9f, 3.4f)),
-            ("p2_gaps", "Prologue_P2_Gap", new Vector2(54f, 2.6f)),
-            ("p3_slab_and_office", "Prologue_P3_Debris", new Vector2(118f, 4.4f)),
-            ("p3_bridge_and_generator", "Prologue_P3_Debris", new Vector2(138f, 2.6f)),
-            ("p4_ducts", "Prologue_P4_Duct", new Vector2(176f, 4.6f)),
-            ("p5_lab_arena", "Prologue_P5_HiddenLab", new Vector2(238f, 3.6f)),
-            ("p5_lab_deck", "Prologue_P5_HiddenLab", new Vector2(226f, 10f)),
-            ("p5a_archive", "Prologue_P5a_LabArchive", new Vector2(280f, 17f)),
-            ("p6_descent", "Prologue_P6_Descent", new Vector2(282f, -14f)),
-            ("tunnel", "Prologue_T_ServiceTunnel", new Vector2(100f, -10.2f))
+            ("01_p1_awakening_platform", "Prologue_P1_MetroPlatform", new Vector2(-13f, 3.2f)),
+            ("02_p1_derailed_wagon_and_booth", "Prologue_P1_MetroPlatform", new Vector2(8.5f, 3.2f)),
+            ("03_p2_trench_and_walkways", "Prologue_P2_Gap", new Vector2(54f, 2.8f)),
+            ("04_p3_debris_slab_and_office", "Prologue_P3_Debris", new Vector2(118f, 4.4f)),
+            ("05_p3_bridge_and_generator", "Prologue_P3_Debris", new Vector2(138f, 2.8f)),
+            ("06_p4_kitty_ducts_and_chimney", "Prologue_P4_Duct", new Vector2(178f, 5.2f)),
+            ("07_p5_domus_lab_war_carcass", "Prologue_P5_HiddenLab", new Vector2(236f, 4.2f)),
+            ("08_p5_observation_deck", "Prologue_P5_HiddenLab", new Vector2(226f, 9.8f)),
+            ("09_p5a_lab_archive", "Prologue_P5a_LabArchive", new Vector2(280f, 17f)),
+            ("10_p6_shaft_descent", "Prologue_P6_Descent", new Vector2(282f, -14f)),
+            ("11_service_tunnel", "Prologue_T_ServiceTunnel", new Vector2(100f, -10.2f))
         };
 
+        [MenuItem("UnderTheRain/Art/Render Prologue 2.5D Previews (1080p)")]
         [MenuItem("UnderTheRain/Art/Render Prologue Previews")]
         public static void RenderProloguePreviews()
         {
@@ -55,8 +56,14 @@ namespace UnderTheRain.Editor
                 return;
             }
 
+            // Preserve the camera's configured Z distance (e.g. -26.46 for 24 deg 2.5D perspective, or -10 for legacy 2D)
+            float camZ = cam.orthographic
+                ? -10f
+                : -RoomCamera2D.ComputeCameraDistanceForHeight(cam.fieldOfView, PrologueRuinsSetup.PlayPlaneVisibleHeight);
+
             Directory.CreateDirectory(OutputDir);
-            var target = new RenderTexture(Width, Height, 24);
+            var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.DefaultHDR);
+            var srgbTarget = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var readback = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             cam.targetTexture = target;
 
@@ -67,15 +74,18 @@ namespace UnderTheRain.Editor
                     if (root.GetComponent<RoomBounds>() != null) root.SetActive(root.name == roomName);
                 }
 
-                cam.transform.position = new Vector3(center.x, center.y, -10f);
+                cam.transform.position = new Vector3(center.x, center.y, camZ);
                 foreach (var root in scene.GetRootGameObjects())
                 {
-                    // Scripts do not run in edit mode: place every parallax layer for this camera position.
-                    foreach (var layer in root.GetComponentsInChildren<ParallaxLayer>(false)) layer.ApplyFor(cam.transform.position);
+                    foreach (var layer in root.GetComponentsInChildren<ParallaxLayer>(false))
+                    {
+                        layer.ApplyFor(cam.transform.position);
+                    }
                 }
                 cam.Render();
 
-                RenderTexture.active = target;
+                Graphics.Blit(target, srgbTarget);
+                RenderTexture.active = srgbTarget;
                 readback.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 readback.Apply();
                 RenderTexture.active = null;
@@ -84,10 +94,10 @@ namespace UnderTheRain.Editor
 
             cam.targetTexture = null;
             Object.DestroyImmediate(target);
+            Object.DestroyImmediate(srgbTarget);
             Object.DestroyImmediate(readback);
-            Debug.Log($"[UnderTheRain] Rendered {Shots.Length} previews to {OutputDir}");
+            Debug.Log($"[UnderTheRain] Rendered {Shots.Length} 1080p 2.5D previews to {OutputDir}");
 
-            // Leave the scene asset untouched: reopen it clean.
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
     }

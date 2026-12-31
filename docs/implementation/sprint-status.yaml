@@ -42,7 +42,8 @@ development_status:
   5-12-characters-and-enemies-25d-pixel-art: done
   5-13-consolidated-25d-foundation-and-renderers: done
   5-14-full-prologue-25d-art-and-lighting: done
-  5-15-prologue-mvp-boxless-hud-and-polish: review
+  5-15-prologue-mvp-boxless-hud-and-polish: done
+  5-16-double-a-64ppu-high-density-art-pass: review
   # Adiadas para após aprovação visual do MVP do Prólogo no Unity Editor:
   5-2-wall-jump-gate-rewarded-backtrack-and-surface: backlog
   5-3-first-misanthrope-boss-and-encrypted-map: backlog

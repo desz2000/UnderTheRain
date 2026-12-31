@@ -17,7 +17,7 @@ namespace UnderTheRain.Editor
     public static class Prologue25DRoomArchitect
     {
         public const string ArtPrefabDir = "Assets/_Project/Prefabs/Art/Prologue";
-        private const float TileWorldUnits = 2f; // 64px @ 32 PPU = 2.0 world units per UV repeat
+        private const float TileWorldUnits = 2f; // 128px @ 64 PPU = 2.0 world units per UV repeat (AA 1280x720 play-plane density)
 
         public struct SolidSpec
         {
@@ -65,10 +65,10 @@ namespace UnderTheRain.Editor
             return instance;
         }
 
-        // ───────────────────────────── WORLD-UV 3D BOX & QUAD GEOMETRY (32 TEXELS/UNIT) ─────────────────────────────
+        // ───────────────────────────── WORLD-UV 3D BOX & QUAD GEOMETRY (64 TEXELS/UNIT) ─────────────────────────────
 
         /// <summary>
-        /// Creates a 3D box mesh with world-scale UVs (1 UV repeat = 2x2 units = 64x64 texels @ 32 PPU)
+        /// Creates a 3D box mesh with world-scale UVs (1 UV repeat = 2x2 units = 128x128 texels @ 64 PPU)
         /// so pixel size is strictly uniform across every surface regardless of block dimensions!
         /// </summary>
         public static GameObject CreateWorldUvBox(
@@ -170,7 +170,7 @@ namespace UnderTheRain.Editor
             uvs.Add(ProjectUv(a + anchor, axis));
             uvs.Add(ProjectUv(b + anchor, axis));
             uvs.Add(ProjectUv(c + anchor, axis));
-            uvs.Add(ProjectUv(d + anchor, axis));
+            uvs.Add(ProjectUv(d + anchor, anchor == Vector3.zero ? axis : axis));
             tris.Add(start + 0); tris.Add(start + 2); tris.Add(start + 1);
             tris.Add(start + 0); tris.Add(start + 3); tris.Add(start + 2);
         }
@@ -204,20 +204,28 @@ namespace UnderTheRain.Editor
                         // Derailed Line 7 metro railcar hero prop + subtle 3D roof slab + warm interior point light!
                         CreateLitSpriteProp("Hero_DerailedMetroWagon", group, new Vector3(r.center.x, r.center.y, -0.05f),
                             kit.HeroDerailWagon, kit.LitPropSpriteMat, castShadow: true);
-                        CreateWorldUvBox("Wagon_3DHull", group, new Vector3(r.center.x, r.center.y - 0.1f, 0.65f),
-                            new Vector3(r.width * 0.96f, r.height * 0.92f, 1.3f), kit.DomusRivetedPanelMat, castShadows: true);
+                        CreateWorldUvBox("Wagon_3DHull", group, new Vector3(r.center.x, r.center.y - 0.1f, 0.68f),
+                            new Vector3(r.width * 0.96f, r.height * 0.90f, 1.35f), kit.DomusRivetedPanelMat, castShadows: true);
                         // Lit interior glow bleeding through broken passenger windows (art-bible §10.1)
                         CreatePracticalPointLight("Wagon_InteriorEmergencyLight", group,
                             new Vector3(r.center.x - 0.5f, r.center.y + 0.35f, -0.35f),
-                            new Color(0.96f, 0.64f, 0.26f), intensity: 2.6f, range: 7.5f,
+                            new Color(0.96f, 0.64f, 0.26f), intensity: 2.8f, range: 7.8f,
                             castShadows: false, LightFlickerStyle.FailingFluorescent);
                         break;
                     }
 
                     case SolidRole.OneWayCatwalk:
                     {
-                        CreateWorldUvBox($"{s.Name}_Catwalk3D", group, new Vector3(r.center.x, r.yMax - 0.14f, 0.05f),
-                            new Vector3(r.width + 0.08f, 0.28f, 1.35f), kit.SteelCatwalkMat, castShadows: true);
+                        CreateWorldUvBox($"{s.Name}_Catwalk3D", group, new Vector3(r.center.x, r.yMax - 0.15f, 0.05f),
+                            new Vector3(r.width + 0.10f, 0.30f, 1.38f), kit.SteelCatwalkMat, castShadows: true);
+                        // Anchor brackets underneath catwalk ends so thin platforms feel structurally grounded
+                        if (r.width >= 3.2f)
+                        {
+                            CreateWorldUvBox($"{s.Name}_BracketL", group, new Vector3(r.xMin + 0.22f, r.yMax - 0.42f, 0.48f),
+                                new Vector3(0.24f, 0.36f, 0.55f), kit.DomusRivetedPanelMat, castShadows: false);
+                            CreateWorldUvBox($"{s.Name}_BracketR", group, new Vector3(r.xMax - 0.22f, r.yMax - 0.42f, 0.48f),
+                                new Vector3(0.24f, 0.36f, 0.55f), kit.DomusRivetedPanelMat, castShadows: false);
+                        }
                         break;
                     }
 
@@ -231,7 +239,7 @@ namespace UnderTheRain.Editor
                     case SolidRole.CrateBlock:
                     {
                         CreateWorldUvBox($"{s.Name}_Crate3D", group, new Vector3(r.center.x, r.center.y, 0.1f),
-                            new Vector3(r.width, r.height, 1.5f), kit.DomusRivetedPanelMat, castShadows: true, bevelInsetTop: 0.04f);
+                            new Vector3(r.width, r.height, 1.5f), kit.DomusRivetedPanelMat, castShadows: true, bevelInsetTop: 0.05f);
                         break;
                     }
 
@@ -258,7 +266,7 @@ namespace UnderTheRain.Editor
                         CreateWorldUvBox($"{s.Name}_Mass3D", group, new Vector3(r.center.x, r.center.y, 0.35f),
                             new Vector3(r.width, r.height, 2.7f), massMat, castShadows: true);
 
-                        // Walkable floor cap (tactile Line 7 strip in metro, steel grating in Domus Lab) + rubble edge breakers
+                        // Walkable floor cap (tactile Line 7 strip in metro, steel grating in Domus Lab) + wet puddles + rubble edge breakers
                         bool isWalkableTop = r.width >= 2.5f && r.yMax <= 9.5f && !s.Name.Contains("Ceiling") && !s.Name.Contains("Wall");
                         if (isWalkableTop)
                         {
@@ -266,6 +274,15 @@ namespace UnderTheRain.Editor
                             CreateWorldUvBox($"{s.Name}_TopLip3D", group,
                                 new Vector3(r.center.x, r.yMax - 0.18f, 0.12f),
                                 new Vector3(r.width + 0.10f, 0.36f, 2.35f), topMat, castShadows: true);
+
+                            // High-smoothness wet puddle film catching real-time specular sheen from overhead lamps & robot cores!
+                            if (kit.WetReflectiveFloorMat != null && r.width >= 7f)
+                            {
+                                float puddleW = Mathf.Min(r.width * 0.42f, 7.5f);
+                                CreateWorldUvBox($"{s.Name}_WetPuddleSheen", group,
+                                    new Vector3(r.center.x + (s.IsLab ? -0.8f : 0.9f), r.yMax + 0.008f, -0.05f),
+                                    new Vector3(puddleW, 0.018f, 1.35f), kit.WetReflectiveFloorMat, castShadows: false);
+                            }
 
                             // Organic silhouette-breaking rubble piles & rebar chunks along floors (art-bible §7: "Quebrar a grade")
                             if (!s.IsLab && r.width >= 8f)
@@ -336,9 +353,11 @@ namespace UnderTheRain.Editor
             CreateWorldUvBox("MidOppositeGallery", layer2, new Vector3(cx, localRoomBounds.yMin + 2.8f, 11.5f),
                 new Vector3(spanW + 12f, 2.2f, 3.5f), isLab ? kit.DomusRivetedPanelMat : kit.MetroPlatformCapMat, castShadows: false);
 
-            // Overhead steel conduit duct run at Z = +8.5
+            // Overhead steel conduit duct run + secondary lower cable tray at Z = +8.5..+9.8
             CreateWorldUvBox("MidOverheadDuct", layer2, new Vector3(cx, localRoomBounds.yMax - 2.4f, 8.5f),
                 new Vector3(spanW + 10f, 1.1f, 1.6f), kit.DomusRivetedPanelMat, castShadows: false);
+            CreateWorldUvBox("MidSecondaryPipeRun", layer2, new Vector3(cx, localRoomBounds.yMax - 4.1f, 9.8f),
+                new Vector3(spanW + 10f, 0.42f, 0.52f), kit.SteelCatwalkMat, castShadows: false);
 
             for (float x = localRoomBounds.xMin + 3f; x <= localRoomBounds.xMax - 2f; x += 9.5f)
             {
@@ -361,34 +380,42 @@ namespace UnderTheRain.Editor
                     CreateWorldUvBox($"NearWallBay_{bayIdx}", layer4, new Vector3(x + 4.8f, cy, 2.4f),
                         new Vector3(9.6f, spanH, 0.8f), nearMat, castShadows: false);
 
-                    // Populate near wall bay with >=6 authentic decals/props (posters, network map, clock, rebar, graffiti)
+                    // Populate near wall bay with dense AA props (posters, network map, clock, benches, vending machines, cryo tanks)
                     float wallFaceZ = 1.92f;
                     float py = Mathf.Clamp(0f, localRoomBounds.yMin + 3f, localRoomBounds.yMax - 4f);
                     if (!isLab)
                     {
-                        CreateLitSpriteProp($"PosterA_{bayIdx}", layer4, new Vector3(x + 2.4f, py + 2.4f, wallFaceZ),
+                        CreateLitSpriteProp($"PosterA_{bayIdx}", layer4, new Vector3(x + 2.1f, py + 2.4f, wallFaceZ),
                             kit.PropTornPosterA, kit.LitPropSpriteMat, false);
-                        CreateLitSpriteProp($"PosterB_{bayIdx}", layer4, new Vector3(x + 3.4f, py + 2.2f, wallFaceZ),
+                        CreateLitSpriteProp($"PosterB_{bayIdx}", layer4, new Vector3(x + 3.2f, py + 2.2f, wallFaceZ),
                             kit.PropTornPosterB, kit.LitPropSpriteMat, false);
                         if (bayIdx % 4 == 0)
                         {
                             CreateLitSpriteProp($"NetworkMap_{bayIdx}", layer4, new Vector3(x + 6.4f, py + 2.5f, wallFaceZ),
                                 kit.PropNetworkMap, kit.LitPropSpriteMat, false);
-                            CreateLitSpriteProp($"MetroBench_{bayIdx}", layer4, new Vector3(x + 5.6f, py + 0.38f, 1.45f),
+                            CreateLitSpriteProp($"MetroBench_{bayIdx}", layer4, new Vector3(x + 5.6f, py + 0.44f, 1.45f),
                                 kit.PropMetroBench, kit.LitPropSpriteMat, true);
                         }
                         else
                         {
                             CreateLitSpriteProp($"StoppedClock_{bayIdx}", layer4, new Vector3(x + 6.8f, py + 4.2f, wallFaceZ),
                                 kit.PropStationClock, kit.LitPropSpriteMat, false);
+                            if (kit.PropVendingMachine != null)
+                            {
+                                CreateLitSpriteProp($"VendingMachine_{bayIdx}", layer4, new Vector3(x + 7.2f, py + 1.06f, 1.55f),
+                                    kit.PropVendingMachine, kit.LitPropSpriteMat, true);
+                            }
                         }
                     }
                     else
                     {
-                        CreateLitSpriteProp($"ServerRack_{bayIdx}", layer4, new Vector3(x + 3.0f, py + 1.25f, 1.65f),
+                        CreateLitSpriteProp($"ServerRack_{bayIdx}", layer4, new Vector3(x + 2.8f, py + 1.25f, 1.65f),
                             kit.PropServerRack, kit.LitPropSpriteMat, true);
                         CreateLitSpriteProp($"CryoTank_{bayIdx}", layer4, new Vector3(x + 6.8f, py + 1.38f, 1.65f),
                             kit.PropCryoTank, kit.LitPropSpriteMat, true);
+                        // Domus dado cyan fiber-optic conduit strip across lab bulkhead bays
+                        CreateWorldUvBox($"LabCyanConduit_{bayIdx}", layer4, new Vector3(x + 4.8f, py + 3.3f, 1.96f),
+                            new Vector3(8.8f, 0.09f, 0.10f), kit.CyanEmissiveMat, castShadows: false);
                     }
                 }
                 else
@@ -407,7 +434,7 @@ namespace UnderTheRain.Editor
             layer6.SetParent(artRoot, false);
 
             int fgIdx = 0;
-            for (float x = localRoomBounds.xMin + 7f; x < localRoomBounds.xMax - 6f; x += 17f, fgIdx++)
+            for (float x = localRoomBounds.xMin + 5.5f; x < localRoomBounds.xMax - 5f; x += 14.5f, fgIdx++)
             {
                 // Swaying foreground cables hanging from ceiling (animated!)
                 var cable = CreateLitSpriteProp($"FgSwayingCable_{fgIdx}", layer6,
@@ -415,12 +442,12 @@ namespace UnderTheRain.Editor
                     kit.PropHangingCable, kit.LitPropSpriteMat, castShadow: false);
                 cable.AddComponent<AmbientPropMotion>().Configure(AmbientMotionKind.PendulumSway, 3.2f + (fgIdx % 3), 0.9f + (fgIdx % 2) * 0.35f);
 
-                // Every ~34 units, a dramatic dark foreground girder column at Z = -4.2 (softly blurred by Bokeh DoF!)
+                // Every ~29 units, a dramatic dark foreground girder column at Z = -4.4 (softly blurred by Bokeh DoF!)
                 if (fgIdx % 2 == 1)
                 {
                     CreateWorldUvBox($"FgBlurGirder_{fgIdx}", layer6,
-                        new Vector3(x + 5.5f, localRoomBounds.yMax - 2.2f, -4.4f),
-                        new Vector3(0.65f, 4.5f, 0.45f), kit.ForegroundSilhouetteMat, castShadows: false);
+                        new Vector3(x + 4.8f, localRoomBounds.yMax - 2.2f, -4.4f),
+                        new Vector3(0.65f, 4.6f, 0.45f), kit.ForegroundSilhouetteMat, castShadows: false);
                 }
             }
         }

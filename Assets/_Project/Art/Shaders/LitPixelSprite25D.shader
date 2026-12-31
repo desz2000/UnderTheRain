@@ -5,14 +5,16 @@ Shader "UnderTheRain/LitPixelSprite25D"
         [MainTexture] _MainTex ("Sprite Texture", 2D) = "white" {}
         [MainColor] _Color ("Tint", Color) = (1,1,1,1)
         _BumpMap ("Normal Map", 2D) = "bump" {}
-        _BumpScale ("Normal Scale", Range(0.0, 2.0)) = 0.85
+        _BumpScale ("Normal Scale", Range(0.0, 2.5)) = 1.15
         _EmissionMap ("Emission Mask (RGB)", 2D) = "black" {}
         [HDR] _EmissionColor ("Emission HDR Color", Color) = (0,0,0,1)
-        _RimColor ("Rim Light Color", Color) = (0.306, 0.804, 0.769, 1)
-        _RimPower ("Rim Power", Range(0.5, 8.0)) = 2.6
-        _RimStrength ("Rim Strength", Range(0.0, 2.0)) = 0.42
+        _SpecStrength ("Metallic Specular Glint", Range(0.0, 2.0)) = 0.45
+        _SpecSharpness ("Specular Sharpness", Range(4.0, 64.0)) = 22.0
+        _RimColor ("Rim Light Color", Color) = (0.35, 0.82, 0.88, 1)
+        _RimPower ("Rim Power", Range(0.5, 8.0)) = 2.4
+        _RimStrength ("Rim Strength", Range(0.0, 2.5)) = 0.58
         _Cutoff ("Shadow Alpha Cutoff", Range(0.01, 0.95)) = 0.35
-        _AmbientMin ("Minimum Shadow Floor", Range(0.0, 0.5)) = 0.14
+        _AmbientMin ("Minimum Shadow Floor", Range(0.0, 0.5)) = 0.15
         [HideInInspector] _RendererColor ("RendererColor", Color) = (1,1,1,1)
         [HideInInspector] _Flip ("Flip", Vector) = (1,1,1,1)
     }
@@ -29,7 +31,8 @@ Shader "UnderTheRain/LitPixelSprite25D"
         }
 
         // ---------------------------------------------------------------------
-        // Pass 1: Forward Lit 2.5D Sprite (Main + Additional Lights + Rim + Fog + HDR Emission)
+        // Pass 1: Double-A 64-PPU Forward Lit 2.5D Sprite
+        // (Main + Additional 3D Lights + Normal Bevel + quantized Specular Glint + 1-2px Rim + HDR Emission + Fog)
         // ---------------------------------------------------------------------
         Pass
         {
@@ -85,6 +88,8 @@ Shader "UnderTheRain/LitPixelSprite25D"
                 half4 _EmissionColor;
                 half4 _RimColor;
                 half  _BumpScale;
+                half  _SpecStrength;
+                half  _SpecSharpness;
                 half  _RimPower;
                 half  _RimStrength;
                 half  _Cutoff;
@@ -103,17 +108,24 @@ Shader "UnderTheRain/LitPixelSprite25D"
                 return output;
             }
 
-            // Computes silhouette edge factor from 4-neighbor alpha for crisp pixel-art rim lighting
-            half SamplePixelEdgeMask(float2 uv, half centerAlpha)
+            // 1px + 2px dual-ring pixel silhouette mask for refined 64-PPU rim highlights
+            half SampleDualPixelRimMask(float2 uv, half centerAlpha)
             {
                 float2 dx = float2(_MainTex_TexelSize.x, 0.0);
                 float2 dy = float2(0.0, _MainTex_TexelSize.y);
-                half aL = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - dx).a;
-                half aR = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + dx).a;
-                half aD = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - dy).a;
-                half aU = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + dy).a;
-                half minNeighbor = min(min(aL, aR), min(aD, aU));
-                return saturate((centerAlpha - minNeighbor) * 1.5);
+
+                half aL1 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - dx).a;
+                half aR1 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + dx).a;
+                half aD1 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - dy).a;
+                half aU1 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + dy).a;
+                half ring1 = saturate((centerAlpha - min(min(aL1, aR1), min(aD1, aU1))) * 1.5h);
+
+                half aL2 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - dx * 2.0).a;
+                half aR2 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + dx * 2.0).a;
+                half aU2 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + dy * 2.0).a;
+                half ring2 = saturate((centerAlpha - min(min(aL2, aR2), aU2)) * 1.2h) * 0.45h;
+
+                return saturate(max(ring1, ring2));
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -122,17 +134,16 @@ Shader "UnderTheRain/LitPixelSprite25D"
                 half4 baseCol = tex * input.color;
                 if (baseCol.a <= 0.004h) discard;
 
-                // Sample normal map or synthesize subtle volumetric pillow normal facing -Z (camera)
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
-                // Sprite quad faces -Z in world space (camera at negative Z looking toward +Z)
                 float3 normalWS = normalize(float3(normalTS.x, normalTS.y, -abs(normalTS.z)));
                 float3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
-                // Ambient SH + floor so pixel art never crushes to unreadable pure black on gameplay plane
-                half3 ambient = max(SampleSH(normalWS), half3(_AmbientMin, _AmbientMin * 1.05h, _AmbientMin * 1.18h));
+                half3 ambient = max(SampleSH(normalWS), half3(_AmbientMin * 0.92h, _AmbientMin, _AmbientMin * 1.24h));
                 half3 totalLight = ambient;
+                half3 specAccum = half3(0, 0, 0);
                 half3 rimAccum = half3(0, 0, 0);
-                half edgeMask = SamplePixelEdgeMask(input.uv, tex.a);
+                half edgeMask = SampleDualPixelRimMask(input.uv, tex.a);
+                half luma = dot(baseCol.rgb, half3(0.299h, 0.587h, 0.114h));
 
                 // Main directional light
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
@@ -141,44 +152,47 @@ Shader "UnderTheRain/LitPixelSprite25D"
                 half3 mainRadiance = mainLight.color * (mainLight.distanceAttenuation * mainLight.shadowAttenuation);
                 totalLight += mainRadiance * mainNdotL;
 
-                // Additional point/spot lights (the primary practical lights of our 2.5D rooms!)
+                // Additional point/spot lights with crisp pixel-quantized Blinn-Phong specular glint!
                 #ifdef _ADDITIONAL_LIGHTS
                 uint pixelLightCount = GetAdditionalLightsCount();
                 for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
                 {
                     Light light = GetAdditionalLight(lightIndex, input.positionWS, half4(1,1,1,1));
                     half atten = light.distanceAttenuation * light.shadowAttenuation;
-                    // Wrapped diffuse so 2D sprites receive warm wrap-around volume from nearby 3D point/spot lights
-                    half ndotl = saturate(dot(normalWS, light.direction) * 0.6h + 0.4h);
+                    half ndotl = saturate(dot(normalWS, light.direction) * 0.62h + 0.38h);
                     half3 radiance = light.color * atten;
                     totalLight += radiance * ndotl;
 
-                    // Rim light contribution when backlit or side-lit on pixel silhouette edges
-                    half sideBack = saturate(1.0h - saturate(dot(viewDirWS, -light.direction)) * 0.5h);
-                    rimAccum += radiance * (edgeMask * sideBack * _RimStrength);
+                    // Crisp 2-band quantized specular highlight on armor/leather/metal facets
+                    float3 halfDir = normalize(light.direction + viewDirWS);
+                    half ndoth = saturate(dot(normalWS, halfDir));
+                    half specRaw = pow(ndoth, _SpecSharpness);
+                    half specQuant = floor(specRaw * 3.0h) / 3.0h;
+                    specAccum += radiance * (specQuant * _SpecStrength * (0.35h + luma));
+
+                    // Directional rim light on 64-PPU pixel silhouette
+                    half sideAlign = saturate(dot(float2(normalTS.x, normalTS.y), float2(light.direction.x, light.direction.y)) * 0.65h + 0.5h);
+                    rimAccum += radiance * (edgeMask * sideAlign * _RimStrength);
                 }
                 #endif
 
-                // Subtle constant silhouette rim for readability against dark backgrounds (art-bible §9)
                 half fresnel = pow(1.0h - saturate(abs(dot(normalWS, viewDirWS))), _RimPower);
-                rimAccum += _RimColor.rgb * (edgeMask * 0.22h + fresnel * 0.12h) * _RimStrength;
+                rimAccum += _RimColor.rgb * (edgeMask * 0.24h + fresnel * 0.10h) * _RimStrength;
 
-                half3 litRgb = baseCol.rgb * totalLight + rimAccum;
+                half3 litRgb = baseCol.rgb * totalLight + specAccum + rimAccum;
 
-                // Emissive mask (Kitty's #4ECDC4 eyes/collar, Robot sensors, terminal glows, electric baton)
+                // HDR Emissive overlay
                 half3 emisTex = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb;
                 litRgb += emisTex * _EmissionColor.rgb;
 
-                // Atmospheric depth fog
                 litRgb = MixFog(litRgb, input.fogFactor);
-
                 return half4(litRgb, baseCol.a);
             }
             ENDHLSL
         }
 
         // ---------------------------------------------------------------------
-        // Pass 2: Alpha-Clipped ShadowCaster so Dante, Kitty, Robots & Props cast real 3D shadows!
+        // Pass 2: Alpha-Clipped ShadowCaster
         // ---------------------------------------------------------------------
         Pass
         {
@@ -222,6 +236,8 @@ Shader "UnderTheRain/LitPixelSprite25D"
                 half4 _EmissionColor;
                 half4 _RimColor;
                 half  _BumpScale;
+                half  _SpecStrength;
+                half  _SpecSharpness;
                 half  _RimPower;
                 half  _RimStrength;
                 half  _Cutoff;
@@ -266,7 +282,7 @@ Shader "UnderTheRain/LitPixelSprite25D"
         }
 
         // ---------------------------------------------------------------------
-        // Pass 3: DepthOnly for Depth of Field (Bokeh focus on Z = 0) & SSAO
+        // Pass 3: DepthOnly for Bokeh DoF & SSAO
         // ---------------------------------------------------------------------
         Pass
         {
@@ -306,6 +322,8 @@ Shader "UnderTheRain/LitPixelSprite25D"
                 half4 _EmissionColor;
                 half4 _RimColor;
                 half  _BumpScale;
+                half  _SpecStrength;
+                half  _SpecSharpness;
                 half  _RimPower;
                 half  _RimStrength;
                 half  _Cutoff;

@@ -20,13 +20,13 @@ using UnderTheRain.World;
 namespace UnderTheRain.Editor
 {
     /// <summary>
-    /// Reconstructs Zone 0 (Abandoned Line 7 Metro Station + Hidden Domus Corp Laboratory) in full 2.5D:
+    /// Reconstructs Zone 0 (Abandoned Line 7 Metro Station + Hidden Domus Corp Laboratory) in Double-A 64-PPU 2.5D:
     /// - URP 3D Renderer (UniversalRendererData) coexisting with Renderer2D for unmigrated zones.
-    /// - Perspective Camera (24° vertical FOV at Z = -26.46 -> 20 × 11.25 visible play plane at Z = 0).
+    /// - Perspective Camera (24° vertical FOV at Z = -26.46 -> 20 × 11.25 visible play plane at Z = 0, 1280×720 texel grid).
     /// - Post-Processing Volume (HDR Bloom, Neutral Tonemapping, Cold/Warm Split Toning, Vignette, Film Grain, Bokeh DoF).
     /// - 6 depth layers per room, real-time shadow-casting key lights, practical fill/contrast lights, volumetric light shafts,
-    ///   flickering fluorescents, sparking cables, scurrying metro rats, and per-room <c>Art_&lt;roomId&gt;.prefab</c> assets.
-    /// - Multi-frame 32-PPU lit pixel-art sprites + normal/emissive maps for Dante, Kitty, Scout, Worker, and Drone.
+    ///   wet reflective puddle films, flickering fluorescents, sparking cables, scurrying metro rats, and per-room <c>Art_&lt;roomId&gt;.prefab</c> assets.
+    /// - Multi-frame 64-PPU high-density lit pixel-art sprites + normal/emissive maps for Dante, Kitty, Scout, Worker, and Drone.
     /// - Minimalist boxless PixelArtHud (DESIGN.md) and chamfered Neo-Noir DialogueRunner.
     /// - 100% preserved 2D gameplay physics, colliders, room IDs, triggers, secrets, and PlayMode/EditMode test contracts.
     /// </summary>
@@ -380,9 +380,13 @@ namespace UnderTheRain.Editor
             Prologue25DRoomArchitect.CreateWorldUvBox("TrackBallast3D", artRoot.transform,
                 new Vector3(3.5f, -2.55f, 0.1f), new Vector3(15f, 0.35f, 2.2f), s_kit.BallastTrackMat, castShadows: false);
 
-            // Station Signage, Turnstiles, Rebar, Resistance Graffiti & Scurrying Metro Rat
+            // Station Signage, Vending Machine, Bench, Turnstiles, Rebar, Resistance Graffiti & Scurrying Metro Rats
             Prologue25DRoomArchitect.CreateLitSpriteProp("Line7StationBanner", artRoot.transform,
                 new Vector3(-16.5f, 3.6f, 1.55f), s_kit.PropLine7Sign, s_kit.LitPropSpriteMat, true);
+            Prologue25DRoomArchitect.CreateLitSpriteProp("AwakeningPlatformBench", artRoot.transform,
+                new Vector3(-16.2f, 0.44f, 1.15f), s_kit.PropMetroBench, s_kit.LitPropSpriteMat, true);
+            Prologue25DRoomArchitect.CreateLitSpriteProp("MezzanineVendingMachine", artRoot.transform,
+                new Vector3(3.8f, 6.06f, 1.18f), s_kit.PropVendingMachine, s_kit.LitPropSpriteMat, true);
             Prologue25DRoomArchitect.CreateLitSpriteProp("MezzanineGraffiti", artRoot.transform,
                 new Vector3(-5.5f, 6.5f, 1.75f), s_kit.PropResistanceGraffiti, s_kit.LitPropSpriteMat, false);
             Prologue25DRoomArchitect.CreateLitSpriteProp("Turnstile_A", artRoot.transform,
@@ -397,6 +401,10 @@ namespace UnderTheRain.Editor
             var rat = Prologue25DRoomArchitect.CreateLitSpriteProp("MetroRat_TrackBed", artRoot.transform,
                 new Vector3(5.5f, -2.48f, -0.35f), s_kit.PropMetroRat, s_kit.LitPropSpriteMat, false);
             rat.AddComponent<AmbientPropMotion>().Configure(AmbientMotionKind.ScurryBackAndForth, 1.9f, 1f, 2.4f);
+
+            var rat2 = Prologue25DRoomArchitect.CreateLitSpriteProp("MetroRat_EastPlatform", artRoot.transform,
+                new Vector3(14.5f, 0.02f, -0.32f), s_kit.PropMetroRat, s_kit.LitPropSpriteMat, false);
+            rat2.AddComponent<AmbientPropMotion>().Configure(AmbientMotionKind.ScurryBackAndForth, 2.3f, 1f, 1.8f);
 
             // Lighting Plan for P1 (art-bible §6 & §10.1):
             // 1. Key Light: Collapsed ceiling crack beam pouring cold blue-grey shaft + real-time shadows onto the overturned wagon!
@@ -698,17 +706,27 @@ namespace UnderTheRain.Editor
 
             var artRoot = ComposeBaseRoomArt(room.RoomId, UnityEngine.Rect.MinMaxRect(-32f, -4f, 32f, 18f));
 
-            // Hero Object: Suspended Domus War-Prototype Carcass swaying gently from gantry crane + observation glass!
+            // Hero Object: Suspended Domus War-Prototype Carcass swaying gently from dual gantry crane chains + observation glass!
             var carcass = Prologue25DRoomArchitect.CreateLitSpriteProp("Hero_WarPrototypeCarcass", artRoot.transform,
                 new Vector3(4f, 4.1f, 1.35f), s_kit.HeroWarPrototypeCarcass, s_kit.LitPropSpriteMat, castShadow: true);
             carcass.AddComponent<AmbientPropMotion>().Configure(AmbientMotionKind.PendulumSway, 1.15f, 0.65f);
 
-            Prologue25DRoomArchitect.CreateWorldUvBox("GantryCraneCable_Center", artRoot.transform,
-                new Vector3(4f, 11.8f, 1.35f), new Vector3(0.18f, 10.4f, 0.18f), s_kit.DomusRivetedPanelMat, false);
+            Prologue25DRoomArchitect.CreateWorldUvBox("GantryCraneCable_L", artRoot.transform,
+                new Vector3(3.05f, 11.8f, 1.35f), new Vector3(0.15f, 10.4f, 0.15f), s_kit.DomusRivetedPanelMat, false);
+            Prologue25DRoomArchitect.CreateWorldUvBox("GantryCraneCable_R", artRoot.transform,
+                new Vector3(4.95f, 11.8f, 1.35f), new Vector3(0.15f, 10.4f, 0.15f), s_kit.DomusRivetedPanelMat, false);
             Prologue25DRoomArchitect.CreateWorldUvBox("CraneCable_SecretHint", artRoot.transform,
                 new Vector3(-10.5f, 9.5f, 0.4f), new Vector3(0.16f, 14f, 0.16f), s_kit.DomusRivetedPanelMat, false);
             Prologue25DRoomArchitect.CreateWorldUvBox("ObservationDeckGlass", artRoot.transform,
                 new Vector3(-2f, 9.2f, 1.05f), new Vector3(26f, 4.0f, 0.08f), s_kit.TransparentGlassMat, false);
+
+            // Flanking Cryo Tanks & Diagnostic Server Racks behind the test chamber observation glass
+            Prologue25DRoomArchitect.CreateLitSpriteProp("ObservationCryo_L", artRoot.transform,
+                new Vector3(-7.5f, 8.58f, 1.45f), s_kit.PropCryoTank, s_kit.LitPropSpriteMat, true);
+            Prologue25DRoomArchitect.CreateLitSpriteProp("ObservationCryo_R", artRoot.transform,
+                new Vector3(11.2f, 8.58f, 1.45f), s_kit.PropCryoTank, s_kit.LitPropSpriteMat, true);
+            Prologue25DRoomArchitect.CreateLitSpriteProp("TerminalEvidenceRack", artRoot.transform,
+                new Vector3(25.2f, 6.05f, 1.15f), s_kit.PropServerRack, s_kit.LitPropSpriteMat, true);
 
             // Lighting Plan for P5: Cold Clinical Domus Cyan Key Spotlight on War Carcass + Red Alert Contrast + Server Cyan Glow
             Prologue25DRoomArchitect.CreatePracticalSpotFixture("KeyLight_WarPrototypeChamber", artRoot.transform,

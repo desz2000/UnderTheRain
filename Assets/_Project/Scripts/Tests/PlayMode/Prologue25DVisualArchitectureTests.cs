@@ -91,6 +91,11 @@ namespace UnderTheRain.Tests.PlayMode
             Assert.IsNotNull(player.GetComponent<DanteVisualAnimator>(), "Dante must carry DanteVisualAnimator.");
             Assert.IsNotNull(player.GetComponent<PixelArtHud>(), "Dante must use the boxless PixelArtHud.");
 
+            var danteBodySr = player.GetComponentInChildren<SpriteRenderer>();
+            Assert.IsNotNull(danteBodySr, "Dante must have a 2.5D SpriteRenderer child.");
+            Assert.IsNotNull(danteBodySr.sprite, "Dante SpriteRenderer must have a generated pixel-art sprite.");
+            Assert.AreEqual(64f, danteBodySr.sprite.pixelsPerUnit, 0.01f, "Double-A 2.5D pass requires 64 PPU high-density sprites.");
+
             var kitty = Object.FindFirstObjectByType<KittyVisualAnimator>();
             Assert.IsNotNull(kitty, "Kitty must carry KittyVisualAnimator and mobile 3D light.");
 
